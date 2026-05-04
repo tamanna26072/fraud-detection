@@ -1,0 +1,17 @@
+creditcard.csv
+*.pkl
+shap_plot.png
+static/shap_plot.png
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+env/
+.venv/
+.vscode/
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
+.env

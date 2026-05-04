@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FraudGuard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #060d18;
+      --card:      #0d1f35;
+      --card2:     #0a1828;
+      --row-odd:   #0f2540;
+      --row-even:  #0c1e32;
+      --red:       #e63946;
+      --red-dim:   rgba(230, 57, 70, .2);
+      --orange:    #f4a261;
+      --teal:      #2ec4b6;
+      --blue:      #4895ef;
+      --blue-dim:  rgba(72, 149, 239, .14);
+      --text:      #cdd8e8;
+      --muted:     #7a97b8;
+      --border:    rgba(72, 149, 239, .13);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      height: 54px;
+      background: var(--card2);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .logo-icon {
+      width: 26px; height: 26px;
+      background: var(--red);
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .live-dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+      margin-right: 5px;
+      animation: blink 2s infinite;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: .3; }
+    }
+    .refresh-tag {
+      padding: 2px 9px;
+      border-radius: 20px;
+      border: 1px solid rgba(46, 196, 182, .3);
+      background: rgba(46, 196, 182, .1);
+      color: var(--teal);
+      font-size: 11px;
+    }
+
+    /* layout */
+    main {
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* kpi row */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px 18px;
+    }
+    .kpi.alert { border-color: rgba(230, 57, 70, .35); }
+    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .7px; }
+    .kpi-val   { font-size: 26px; font-weight: 700; color: #fff; margin: 5px 0 3px; }
+    .kpi-val.red    { color: var(--red); }
+    .kpi-val.teal   { color: var(--teal); }
+    .kpi-val.orange { color: var(--orange); }
+    .kpi-sub   { font-size: 11px; color: var(--muted); }
+
+    /* middle row */
+    .mid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .card-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .7px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .card-title::before {
+      content: '';
+      width: 3px; height: 13px;
+      border-radius: 2px;
+      background: var(--blue);
+      display: block;
+    }
+    .card-title.red-accent::before { background: var(--red); }
+
+    /* gauge */
+    .gauge-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .gauge-wrap {
+      position: relative;
+      width: 220px; height: 125px;
+    }
+    .gauge-center {
+      position: absolute;
+      bottom: 2px; left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+    }
+    .gauge-pct  { font-size: 30px; font-weight: 800; color: #fff; }
+    .gauge-lbl  { font-size: 11px; color: var(--muted); }
+
+    .mini-bars { width: 100%; display: flex; flex-direction: column; gap: 9px; }
+    .mini-bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+    }
+    .mini-bar-name  { width: 72px; color: var(--muted); flex-shrink: 0; }
+    .mini-bar-track {
+      flex: 1; height: 5px;
+      background: rgba(255,255,255,.06);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .mini-bar-fill  { height: 100%; border-radius: 3px; transition: width .7s ease; }
+    .mini-bar-pct   { width: 34px; text-align: right; color: #fff; }
+
+    /* shap */
+    .shap-box {
+      background: #0d1117;
+      border-radius: 8px;
+      min-height: 250px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .shap-box img { max-width: 100%; max-height: 300px; border-radius: 6px; }
+    .shap-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 30px;
+      text-align: center;
+    }
+
+    /* table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th {
+      padding: 9px 13px;
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody tr {
+      border-bottom: 1px solid rgba(72,149,239,.06);
+      transition: background .12s;
+    }
+    tbody tr:nth-child(odd)  { background: var(--row-odd); }
+    tbody tr:nth-child(even) { background: var(--row-even); }
+    tbody tr:hover           { background: var(--blue-dim); }
+    tbody tr.flagged         { background: var(--red-dim) !important; }
+    td { padding: 10px 13px; vertical-align: middle; }
+
+    .txn-id   { font-family: monospace; font-size: 12px; color: var(--muted); }
+    .ts       { font-size: 12px; color: var(--muted); }
+    .amount   { font-weight: 600; color: #fff; }
+
+    .prob-cell { min-width: 120px; }
+    .prob-row  { display: flex; align-items: center; gap: 7px; }
+    .prob-track {
+      flex: 1; height: 4px;
+      background: rgba(255,255,255,.06);
+      border-radius: 2px; overflow: hidden;
+    }
+    .prob-fill { height: 100%; border-radius: 2px; }
+    .prob-num  { font-size: 12px; font-weight: 600; width: 40px; text-align: right; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .4px;
+    }
+    .badge-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .fraud-badge { background: rgba(230,57,70,.16); color: var(--red);    border: 1px solid rgba(230,57,70,.38); }
+    .sus-badge   { background: rgba(244,162,97,.13); color: var(--orange); border: 1px solid rgba(244,162,97,.33); }
+    .ok-badge    { background: rgba(46,196,182,.1);  color: var(--teal);   border: 1px solid rgba(46,196,182,.28); }
+
+    .table-foot {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .skeleton {
+      height: 13px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, rgba(255,255,255,.04) 25%, rgba(255,255,255,.08) 50%, rgba(255,255,255,.04) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    @media (max-width: 900px) {
+      .kpis { grid-template-columns: 1fr 1fr; }
+      .mid  { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛡</div>
+    FraudGuard
+  </div>
+  <div class="header-right">
+    <span><span class="live-dot"></span>Live</span>
+    <span class="refresh-tag" id="countdown">Refresh in 10s</span>
+    <span id="clock"></span>
+  </div>
+</header>
+
+<main>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-label">Transactions</div>
+      <div class="kpi-val" id="kv-total">—</div>
+      <div class="kpi-sub">last window</div>
+    </div>
+    <div class="kpi alert">
+      <div class="kpi-label">Fraud Detected</div>
+      <div class="kpi-val red" id="kv-fraud">—</div>
+      <div class="kpi-sub" id="kv-rate">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg Risk</div>
+      <div class="kpi-val orange" id="kv-risk">—</div>
+      <div class="kpi-sub">mean probability</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Model</div>
+      <div class="kpi-val teal" id="kv-model">checking…</div>
+      <div class="kpi-sub">XGBoost + SMOTE</div>
+    </div>
+  </div>
+
+  <div class="mid">
+
+    <div class="card">
+      <div class="card-title red-accent">Risk Meter</div>
+      <div class="gauge-inner">
+        <div class="gauge-wrap">
+          <canvas id="gauge"></canvas>
+          <div class="gauge-center">
+            <div class="gauge-pct" id="gauge-pct">—</div>
+            <div class="gauge-lbl">avg fraud prob</div>
+          </div>
+        </div>
+        <div class="mini-bars">
+          <div class="mini-bar-row">
+            <span class="mini-bar-name">🟢 Clear</span>
+            <div class="mini-bar-track"><div class="mini-bar-fill" id="bar-ok"    style="width:0%;background:var(--teal)"></div></div>
+            <span class="mini-bar-pct" id="pct-ok">0%</span>
+          </div>
+          <div class="mini-bar-row">
+            <span class="mini-bar-name">🟡 Suspect</span>
+            <div class="mini-bar-track"><div class="mini-bar-fill" id="bar-sus"   style="width:0%;background:var(--orange)"></div></div>
+            <span class="mini-bar-pct" id="pct-sus">0%</span>
+          </div>
+          <div class="mini-bar-row">
+            <span class="mini-bar-name">🔴 Fraud</span>
+            <div class="mini-bar-track"><div class="mini-bar-fill" id="bar-fraud" style="width:0%;background:var(--red)"></div></div>
+            <span class="mini-bar-pct" id="pct-fraud">0%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">SHAP Feature Importance</div>
+      <div class="shap-box" id="shap-box">
+        <div class="shap-empty" id="shap-empty">
+          <div style="font-size:28px;opacity:.3">📊</div>
+          <div>Run <code>model.py</code> to generate <code>shap_plot.png</code></div>
+          <div style="font-size:11px">will auto-load once the file exists</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="card">
+    <div class="card-title">Transaction Feed</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Time</th><th>Merchant</th>
+            <th>Amount</th><th>Risk Score</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="6"><div class="skeleton" style="width:100%"></div></td></tr>
+          <tr><td colspan="6"><div class="skeleton" style="width:80%"></div></td></tr>
+          <tr><td colspan="6"><div class="skeleton" style="width:90%"></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-foot">
+      <span id="tfoot-left">loading…</span>
+      <span id="tfoot-right"></span>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  // clock
+  const clockEl = document.getElementById('clock');
+  setInterval(() => {
+    clockEl.textContent = new Date().toLocaleTimeString('en-US', { hour12: false });
+  }, 1000);
+
+  // gauge
+  const gaugeChart = new Chart(document.getElementById('gauge').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      datasets: [{
+        data: [0, 100],
+        backgroundColor: ['#e63946', 'rgba(255,255,255,.05)'],
+        borderWidth: 0,
+        circumference: 180,
+        rotation: -90,
+      }]
+    },
+    options: {
+      responsive: true,
+      cutout: '72%',
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      animation: { duration: 700 },
+    }
+  });
+
+  function setGauge(prob) {
+    const pct   = Math.round(prob * 100);
+    const color = prob > 0.5 ? '#e63946' : prob > 0.3 ? '#f4a261' : '#2ec4b6';
+    gaugeChart.data.datasets[0].data = [pct, 100 - pct];
+    gaugeChart.data.datasets[0].backgroundColor[0] = color;
+    gaugeChart.update();
+    const el = document.getElementById('gauge-pct');
+    el.textContent = pct + '%';
+    el.style.color  = color;
+  }
+
+  // shap image — try on load and periodically
+  function tryShap() {
+    const img = new Image();
+    img.onload = () => {
+      const box   = document.getElementById('shap-box');
+      const empty = document.getElementById('shap-empty');
+      if (empty) empty.remove();
+      if (!box.querySelector('img')) box.appendChild(img);
+      img.alt = 'SHAP feature importance';
+    };
+    img.src = '/static/shap_plot.png?t=' + Date.now();
+  }
+  tryShap();
+  setInterval(tryShap, 15000);
+
+  // helpers
+  function probBar(p) {
+    const pct   = Math.round(p * 100);
+    const color = p > 0.5 ? 'var(--red)' : p > 0.3 ? 'var(--orange)' : 'var(--teal)';
+    return `<div class="prob-cell">
+      <div class="prob-row">
+        <div class="prob-track"><div class="prob-fill" style="width:${pct}%;background:${color}"></div></div>
+        <span class="prob-num" style="color:${color}">${pct}%</span>
+      </div>
+    </div>`;
+  }
+
+  function statusBadge(s) {
+    const cfg = {
+      FRAUD:      ['fraud-badge', '⚠ FRAUD'],
+      SUSPICIOUS: ['sus-badge',   '⚡ SUSPECT'],
+      CLEAR:      ['ok-badge',    '✓ CLEAR'],
+    };
+    const [cls, label] = cfg[s] || cfg.CLEAR;
+    return `<span class="badge ${cls}"><span class="badge-dot"></span>${label}</span>`;
+  }
+
+  function renderRows(txns) {
+    document.getElementById('tbody').innerHTML = txns.map(t => `
+      <tr class="${t.fraud ? 'flagged' : ''}">
+        <td class="txn-id">${t.id}</td>
+        <td class="ts">${t.timestamp.split(' ')[1]}</td>
+        <td>${t.merchant}</td>
+        <td class="amount">$${t.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+        <td>${probBar(t.probability)}</td>
+        <td>${statusBadge(t.status)}</td>
+      </tr>`).join('');
+  }
+
+  // fetch
+  async function refresh() {
+    try {
+      const data = await fetch('/transactions?n=20').then(r => r.json());
+      renderRows(data.transactions);
+
+      document.getElementById('kv-total').textContent = data.total;
+      document.getElementById('kv-fraud').textContent = data.fraud_count;
+      document.getElementById('kv-rate').textContent  = `${(data.fraud_rate * 100).toFixed(1)}% fraud rate`;
+      document.getElementById('kv-risk').textContent  = `${(data.avg_probability * 100).toFixed(1)}%`;
+
+      setGauge(data.avg_probability);
+
+      const n       = data.transactions.length;
+      const nFraud  = data.transactions.filter(t => t.status === 'FRAUD').length;
+      const nSus    = data.transactions.filter(t => t.status === 'SUSPICIOUS').length;
+      const nOk     = data.transactions.filter(t => t.status === 'CLEAR').length;
+
+      const set = (id, barId, val) => {
+        document.getElementById(id).textContent        = Math.round(val) + '%';
+        document.getElementById(barId).style.width     = Math.round(val) + '%';
+      };
+      set('pct-ok',    'bar-ok',    n ? nOk    / n * 100 : 0);
+      set('pct-sus',   'bar-sus',   n ? nSus   / n * 100 : 0);
+      set('pct-fraud', 'bar-fraud', n ? nFraud / n * 100 : 0);
+
+      document.getElementById('tfoot-left').textContent  = `${data.total} transactions — ${data.fraud_count} flagged`;
+      document.getElementById('tfoot-right').textContent = 'updated ' + new Date().toLocaleTimeString();
+    } catch {
+      document.getElementById('tfoot-left').textContent = 'error — is flask running?';
+    }
+  }
+
+  async function checkHealth() {
+    try {
+      const d  = await fetch('/health').then(r => r.json());
+      const el = document.getElementById('kv-model');
+      el.textContent = d.model_loaded ? 'Active' : 'No model';
+      el.className   = `kpi-val ${d.model_loaded ? 'teal' : 'orange'}`;
+    } catch {}
+  }
+
+  // auto-refresh countdown
+  let tick = 10;
+  setInterval(() => {
+    tick--;
+    const el = document.getElementById('countdown');
+    if (tick <= 0) {
+      el.textContent = 'Refreshing…';
+      refresh();
+      tick = 10;
+    } else {
+      el.textContent = `Refresh in ${tick}s`;
+    }
+  }, 1000);
+
+  refresh();
+  checkHealth();
+</script>
+</body>
+</html>
